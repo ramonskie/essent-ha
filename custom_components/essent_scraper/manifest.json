@@ -1,0 +1,12 @@
+{
+  "domain": "essent_scraper",
+  "name": "Essent Tarieven",
+  "codeowners": ["@ramonskie"],
+  "config_flow": true,
+  "documentation": "https://github.com/ramonskie/essent-ha",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/ramonskie/essent-ha/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

@@ -1,0 +1,59 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Mijn Essent",
+        "description": "Log in at https://mijn.essent.nl in a desktop browser, open DevTools → Network, pick a request to mijn.essent.nl and copy the value of the `Cookie` request header. Paste it below. The cookie is stored in your Home Assistant configuration and expires after a few weeks.",
+        "data": {
+          "cookie": "Cookie header",
+          "interval": "Schedule",
+          "run_at": "Run at (HH:MM)",
+          "mapping_file": "Mapping file (optional)",
+          "write_helpers": "Write to input_number helpers"
+        },
+        "data_description": {
+          "cookie": "The full `Cookie:` header value, one line. A tokens.json or storage_state.json blob is also accepted.",
+          "interval": "daily, weekly (Monday), monthly (1st), quarterly (Jan/Apr/Jul/Oct 1st), yearly (1 January) or off.",
+          "run_at": "Local time of day for the schedule.",
+          "mapping_file": "Leave empty to use /config/essent/mapping.yaml, or the built-in formulas when that file does not exist.",
+          "write_helpers": "Turn off to only collect the values in the sensor, without touching input_number helpers."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Mijn Essent rejected the cookie. Copy a fresh Cookie header from a logged-in browser.",
+      "cannot_connect": "Could not reach Mijn Essent. Check the log for the failing request.",
+      "unknown": "Unexpected error while validating the cookie. Check the log."
+    },
+    "abort": {
+      "already_configured": "This Essent account is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Essent options",
+        "description": "Leave the cookie empty to keep the stored one. A new cookie is validated before it is saved.",
+        "data": {
+          "cookie": "New Cookie header (optional)",
+          "interval": "Schedule",
+          "run_at": "Run at (HH:MM)",
+          "mapping_file": "Mapping file (optional)",
+          "write_helpers": "Write to input_number helpers"
+        },
+        "data_description": {
+          "cookie": "Only needed when the stored cookie expired.",
+          "interval": "daily, weekly (Monday), monthly (1st), quarterly (Jan/Apr/Jul/Oct 1st), yearly (1 January) or off.",
+          "run_at": "Local time of day for the schedule.",
+          "mapping_file": "Leave empty to use /config/essent/mapping.yaml, or the built-in formulas when that file does not exist.",
+          "write_helpers": "Turn off to only collect the values in the sensor, without touching input_number helpers."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Mijn Essent rejected the cookie. Copy a fresh Cookie header from a logged-in browser.",
+      "cannot_connect": "Could not reach Mijn Essent. Check the log for the failing request.",
+      "unknown": "Unexpected error while validating the cookie. Check the log."
+    }
+  }
+}

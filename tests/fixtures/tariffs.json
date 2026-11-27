@@ -1,0 +1,162 @@
+{
+  "payload": {
+    "total_amounts": {
+      "total_yearly_amount": 2392.46,
+      "total_monthly_amount": 199.37
+    },
+    "price_costs_per_connection": [
+      {
+        "energy_type": "electricity",
+        "price_periods": [
+          {
+            "proposition_description": "Groene Stroom NL - Variabel",
+            "total_consumption_price": [
+              {
+                "description": "Totaal elektriciteit Normaaltarief (1 t/m 2.900 kWh)",
+                "unit_of_measurement": "/kWh",
+                "amount": 0.28
+              },
+              {
+                "description": "Totaal elektriciteit Normaaltarief (2.901 t/m 10.000 kWh)",
+                "unit_of_measurement": "/kWh",
+                "amount": 0.28
+              },
+              {
+                "description": "Totaal elektriciteit Daltarief (1 t/m 2.900 kWh)",
+                "unit_of_measurement": "/kWh",
+                "amount": 0.27
+              }
+            ],
+            "price_groups": [
+              {
+                "description": "Leveringskosten elektriciteit",
+                "prices": [
+                  {
+                    "description": "Variabele leveringskosten Normaaltarief",
+                    "unit_of_measurement": "/kWh",
+                    "unit_price": 0.18,
+                    "yearly_amount": 0
+                  },
+                  {
+                    "description": "Variabele leveringskosten Daltarief",
+                    "unit_of_measurement": "/kWh",
+                    "unit_price": 0.17,
+                    "yearly_amount": 166.64
+                  },
+                  {
+                    "description": "Korting Zaakvoordeel",
+                    "unit_of_measurement": "%",
+                    "unit_price": 7.5,
+                    "yearly_amount": -12.5
+                  },
+                  {
+                    "description": "Teruglevering boven verbruik (geen btw)",
+                    "unit_of_measurement": "/kWh",
+                    "unit_price": -0.16,
+                    "yearly_amount": 0
+                  },
+                  {
+                    "description": "Vaste leveringskosten",
+                    "unit_of_measurement": "/dag",
+                    "unit_price": 0.32877,
+                    "yearly_amount": 120.0
+                  },
+                  {
+                    "description": "Terugleverkosten 2251 t/m 2500 kWh",
+                    "unit_of_measurement": "/dag",
+                    "unit_price": 0.7,
+                    "yearly_amount": 255.5
+                  }
+                ]
+              },
+              {
+                "description": "Netbeheerkosten",
+                "prices": [
+                  {
+                    "description": "voor Liander N.V. : Capaciteitstarief",
+                    "unit_of_measurement": "/dag",
+                    "unit_price": 1.15068,
+                    "yearly_amount": 420.0
+                  }
+                ]
+              },
+              {
+                "description": "Belasting en toeslagen",
+                "prices": [
+                  {
+                    "description": "Energiebelasting zone 1 (1 t/m 2.900 kWh)",
+                    "unit_of_measurement": "/kWh",
+                    "unit_price": 0.1,
+                    "yearly_amount": 93.17
+                  },
+                  {
+                    "description": "Vermindering energiebelasting",
+                    "unit_of_measurement": "/dag",
+                    "unit_price": -1.4,
+                    "yearly_amount": -511.0
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "energy_type": "gas",
+        "price_periods": [
+          {
+            "proposition_description": "Gas - Variabel",
+            "total_consumption_price": [
+              {
+                "description": "Totaal tarief gas (1 t/m 1.000 m3)",
+                "unit_of_measurement": "/m3",
+                "amount": 1.35
+              }
+            ],
+            "price_groups": [
+              {
+                "description": "Leveringskosten gas",
+                "prices": [
+                  {
+                    "description": "Variabele leveringskosten (G1/gasregio 01)",
+                    "unit_of_measurement": "/m3",
+                    "unit_price": 0.7,
+                    "yearly_amount": 837.97
+                  },
+                  {
+                    "description": "Vaste leveringskosten",
+                    "unit_of_measurement": "/dag",
+                    "unit_price": 0.19726,
+                    "yearly_amount": 72.0
+                  }
+                ]
+              },
+              {
+                "description": "Netbeheerkosten",
+                "prices": [
+                  {
+                    "description": "voor Liander N.V. : Capaciteitstarief",
+                    "unit_of_measurement": "/dag",
+                    "unit_price": 0.65753,
+                    "yearly_amount": 240.0
+                  }
+                ]
+              },
+              {
+                "description": "Belasting en toeslagen",
+                "prices": [
+                  {
+                    "description": "Energiebelasting zone 1 (1 t/m 1.000 m3)",
+                    "unit_of_measurement": "/m3",
+                    "unit_price": 0.65,
+                    "yearly_amount": 600.66
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
