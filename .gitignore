@@ -3,3 +3,6 @@ __pycache__/
 .venv/
 venv/
 .pytest_cache/
+.devbox/
+essent-cookie.txt
+essent-cookies.json

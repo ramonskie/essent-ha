@@ -1,0 +1,27 @@
+{
+  "$schema": "https://raw.githubusercontent.com/jetify-com/devbox/0.18.0/.schema/devbox.schema.json",
+  "packages": [
+    "python312@latest",
+    "python312Packages.aiohttp@latest",
+    "python312Packages.playwright@latest",
+    "python312Packages.pyyaml@latest",
+    "github:NixOS/nixpkgs/23735a82a828372c4ef92c660864e82fbe2f5fbe#playwright-driver.browsers"
+  ],
+  "shell": {
+    "init_hook": [
+      "export PLAYWRIGHT_BROWSERS_PATH=$(nix build --no-link --print-out-paths 'github:NixOS/nixpkgs/23735a82a828372c4ef92c660864e82fbe2f5fbe#playwright-driver.browsers')"
+    ],
+    "scripts": {
+      "cookie": [
+        "python3 tools/get_cookie.py"
+      ],
+      "cookie-fresh": [
+        "python3 tools/get_cookie.py --fresh"
+      ],
+      "test": [
+        "python3 tests/test_offline.py",
+        "python3 tests/test_session_flow.py"
+      ]
+    }
+  }
+}

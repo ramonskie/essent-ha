@@ -57,10 +57,30 @@ python3 tools/get_cookie.py
 ```
 
 A Chromium window opens. Log in yourself — the script never sees or stores
-your password. When you are in, it prints one line (and writes
-`essent-cookie.txt` and `essent-cookies.json`). Paste that line into the
-integration. The browser profile is kept in `~/.cache/essent-ha-cookie`, so a
-later run usually skips the password step.
+your password. When you are in, it runs one silent login redirect and prints
+the `auth0` cookie that redirect minted, so the value is fresh even if the
+browser still had valid tokens. It also writes `essent-cookie.txt` and
+`essent-cookies.json`. Paste the line into the integration **right away**:
+every run rotates the Auth0 session, so a line stops working as soon as the
+browser opens mijn.essent.nl again. Do not run the script a second time before
+pasting, and only run it when the integration asks you to reauthenticate.
+
+The browser profile is kept in `~/.cache/essent-ha-cookie`, so a later run
+usually skips the password step. If Chromium refuses to start, that profile was
+written by a different Chromium build: add `--fresh` to move it aside and log
+in again.
+
+No Python or Playwright install needed if you have [devbox](https://www.jetify.com/devbox):
+
+```bash
+devbox run cookie   # same script, with Nix-provided Python and Chromium
+```
+
+Chromium comes from Nix (`playwright-driver.browsers`), so nothing is
+downloaded into `~/.cache/ms-playwright`. If Chromium exits immediately, the
+cached profile was written by a different Chromium build; `devbox run
+cookie-fresh` moves it aside (`~/.cache/essent-ha-cookie.bak-*`) and starts
+clean.
 
 ### Option 2: DevTools
 
@@ -89,8 +109,8 @@ rotated cookies from each refresh are kept in `.storage/essent_scraper.session`.
 
 | Entity | Meaning |
 | --- | --- |
-| `sensor.essent_tarieven` | Last successful update; every extracted key in the `values` attribute |
-| `button.essent_nu_bijwerken` | Fetch now instead of waiting for the schedule |
+| `sensor.essent_tarieven_tarieven` | Last successful update; every extracted key in the `values` attribute |
+| `button.essent_tarieven_nu_bijwerken` | Fetch now instead of waiting for the schedule |
 
 With the default mapping the integration writes these helpers (all incl. btw):
 
@@ -142,6 +162,8 @@ That file must be placed on the HA host; the integration reads
   Assistant never sees the password form or the captcha. The login redirect is
   only replayed when that refresh is refused and a fresh `auth0` cookie is
   still available.
+- The Essent name and logo are trademarks of Essent. They are used here only
+  to show which service this integration talks to.
 
 ## Development
 
@@ -152,3 +174,9 @@ python3 tests/test_session_flow.py # silent login, token rotation, tariff API
 
 The first test needs no dependencies. The second needs `aiohttp`, which Home
 Assistant already provides. Neither imports Home Assistant.
+
+With devbox, both run without preparing a Python environment:
+
+```bash
+devbox run test
+```

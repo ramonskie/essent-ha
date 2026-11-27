@@ -1,0 +1,252 @@
+{
+  "lockfile_version": "1",
+  "packages": {
+    "github:NixOS/nixpkgs/23735a82a828372c4ef92c660864e82fbe2f5fbe#playwright-driver.browsers": {
+      "last_modified": "2025-12-13T16:46:16Z",
+      "resolved": "github:NixOS/nixpkgs/23735a82a828372c4ef92c660864e82fbe2f5fbe?lastModified=1765644376#playwright-driver.browsers"
+    },
+    "github:NixOS/nixpkgs/nixpkgs-unstable": {
+      "last_modified": "2026-11-22T18:15:35Z",
+      "resolved": "github:NixOS/nixpkgs/619c39f6eac5d1ed6b8f073a9414baf7034b2356?lastModified=1795371335"
+    },
+    "python312@latest": {
+      "last_modified": "2026-10-02T22:55:44Z",
+      "plugin_version": "0.0.5",
+      "resolved": "github:NixOS/nixpkgs/55ba7f49ef2962b42cbd126522b7df5f95037679#python312",
+      "source": "devbox-search",
+      "version": "3.12.15",
+      "systems": {
+        "aarch64-darwin": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/wki0ba66wcjwx0yxn36bgr08jgcn9bdj-python3-3.12.15",
+              "default": true
+            }
+          ],
+          "store_path": "/nix/store/wki0ba66wcjwx0yxn36bgr08jgcn9bdj-python3-3.12.15"
+        },
+        "aarch64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/pan3ykbb4wj84c6lhy2zb27pifyd48af-python3-3.12.15",
+              "default": true
+            },
+            {
+              "name": "debug",
+              "path": "/nix/store/q5h1455f2swvmwpqkiswrl946fgs2h24-python3-3.12.15-debug"
+            }
+          ],
+          "store_path": "/nix/store/pan3ykbb4wj84c6lhy2zb27pifyd48af-python3-3.12.15"
+        },
+        "x86_64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/v7wvwm1bpm6kzlqgw33m98arm7sw40ln-python3-3.12.15",
+              "default": true
+            },
+            {
+              "name": "debug",
+              "path": "/nix/store/8965kbzqdvqmjy5zs4lxvy09g1qy9szm-python3-3.12.15-debug"
+            }
+          ],
+          "store_path": "/nix/store/v7wvwm1bpm6kzlqgw33m98arm7sw40ln-python3-3.12.15"
+        }
+      }
+    },
+    "python312Packages.aiohttp@latest": {
+      "last_modified": "2025-11-23T21:50:36Z",
+      "resolved": "github:NixOS/nixpkgs/ee09932cedcef15aaf476f9343d1dea2cb77e261#python312Packages.aiohttp",
+      "source": "devbox-search",
+      "version": "3.13.2",
+      "systems": {
+        "aarch64-darwin": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/wb8h4wjq90ljkjv1lsb6p5i0a4ad5v3p-python3.12-aiohttp-3.13.2",
+              "default": true
+            },
+            {
+              "name": "dist",
+              "path": "/nix/store/wva6098hs95gspypc88n60r982wq5wv6-python3.12-aiohttp-3.13.2-dist"
+            }
+          ],
+          "store_path": "/nix/store/wb8h4wjq90ljkjv1lsb6p5i0a4ad5v3p-python3.12-aiohttp-3.13.2"
+        },
+        "aarch64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/kr3r3lw5vk221jw6aj864axkf40lcvbh-python3.12-aiohttp-3.13.2",
+              "default": true
+            },
+            {
+              "name": "dist",
+              "path": "/nix/store/353xff51abfnbgmjpzndp70ac3ljgwai-python3.12-aiohttp-3.13.2-dist"
+            }
+          ],
+          "store_path": "/nix/store/kr3r3lw5vk221jw6aj864axkf40lcvbh-python3.12-aiohttp-3.13.2"
+        },
+        "x86_64-darwin": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/94jj2hbrj2brshkqf4vj9ip3wz4zbl3i-python3.12-aiohttp-3.13.2",
+              "default": true
+            },
+            {
+              "name": "dist",
+              "path": "/nix/store/xg510fdsqc42b3p232fkcdd0zffh95p8-python3.12-aiohttp-3.13.2-dist"
+            }
+          ],
+          "store_path": "/nix/store/94jj2hbrj2brshkqf4vj9ip3wz4zbl3i-python3.12-aiohttp-3.13.2"
+        },
+        "x86_64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/h5bgg1fbagw6n8p6y0vcap93mly0jx88-python3.12-aiohttp-3.13.2",
+              "default": true
+            },
+            {
+              "name": "dist",
+              "path": "/nix/store/mpcja2h1wa2xr60wf1ymc45si6y7xi31-python3.12-aiohttp-3.13.2-dist"
+            }
+          ],
+          "store_path": "/nix/store/h5bgg1fbagw6n8p6y0vcap93mly0jx88-python3.12-aiohttp-3.13.2"
+        }
+      }
+    },
+    "python312Packages.playwright@latest": {
+      "last_modified": "2025-12-13T16:46:16Z",
+      "resolved": "github:NixOS/nixpkgs/23735a82a828372c4ef92c660864e82fbe2f5fbe#python312Packages.playwright",
+      "source": "devbox-search",
+      "version": "1.56.0",
+      "systems": {
+        "aarch64-darwin": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/6yc7rmw2q4pi0i72n5hqw498nfxgb56v-python3.12-playwright-1.56.0",
+              "default": true
+            },
+            {
+              "name": "dist",
+              "path": "/nix/store/ssgjvyri8b12y9my62mxnzbxm04miivn-python3.12-playwright-1.56.0-dist"
+            }
+          ],
+          "store_path": "/nix/store/6yc7rmw2q4pi0i72n5hqw498nfxgb56v-python3.12-playwright-1.56.0"
+        },
+        "aarch64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/409likg7cn01yfhylz6c9hkdrykdvwqz-python3.12-playwright-1.56.0",
+              "default": true
+            },
+            {
+              "name": "dist",
+              "path": "/nix/store/8fyjivk9fzk41kiq5qb91zk8yjdp0arz-python3.12-playwright-1.56.0-dist"
+            }
+          ],
+          "store_path": "/nix/store/409likg7cn01yfhylz6c9hkdrykdvwqz-python3.12-playwright-1.56.0"
+        },
+        "x86_64-darwin": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/saw23j71jzqik5r4v0m17ax5dhi8cxb9-python3.12-playwright-1.56.0",
+              "default": true
+            },
+            {
+              "name": "dist",
+              "path": "/nix/store/hfqs654v0m5yfb2n98p9zflqyxa76nq3-python3.12-playwright-1.56.0-dist"
+            }
+          ],
+          "store_path": "/nix/store/saw23j71jzqik5r4v0m17ax5dhi8cxb9-python3.12-playwright-1.56.0"
+        },
+        "x86_64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/swyffvi178f6nzr6zbh9vyd7b72r6wir-python3.12-playwright-1.56.0",
+              "default": true
+            },
+            {
+              "name": "dist",
+              "path": "/nix/store/cpzpsyrjqjlw3aj40jp2g5798w5fiaip-python3.12-playwright-1.56.0-dist"
+            }
+          ],
+          "store_path": "/nix/store/swyffvi178f6nzr6zbh9vyd7b72r6wir-python3.12-playwright-1.56.0"
+        }
+      }
+    },
+    "python312Packages.pyyaml@latest": {
+      "last_modified": "2025-11-23T21:50:36Z",
+      "resolved": "github:NixOS/nixpkgs/ee09932cedcef15aaf476f9343d1dea2cb77e261#python312Packages.pyyaml",
+      "source": "devbox-search",
+      "version": "6.0.3",
+      "systems": {
+        "aarch64-darwin": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/z5a37f1kv9xvnmlk78a16j0yrl4v45np-python3.12-pyyaml-6.0.3",
+              "default": true
+            },
+            {
+              "name": "dist",
+              "path": "/nix/store/g299nkwywxrynld10ypifmzficcpb6h3-python3.12-pyyaml-6.0.3-dist"
+            }
+          ],
+          "store_path": "/nix/store/z5a37f1kv9xvnmlk78a16j0yrl4v45np-python3.12-pyyaml-6.0.3"
+        },
+        "aarch64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/xhjv3h97c89halj76dcmnzxk6j1krwlw-python3.12-pyyaml-6.0.3",
+              "default": true
+            },
+            {
+              "name": "dist",
+              "path": "/nix/store/af6kpf535qsvkp5hs5z9c1j9bks1nwkk-python3.12-pyyaml-6.0.3-dist"
+            }
+          ],
+          "store_path": "/nix/store/xhjv3h97c89halj76dcmnzxk6j1krwlw-python3.12-pyyaml-6.0.3"
+        },
+        "x86_64-darwin": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/a3lpl2nfd1kqgisi3pkbjgwvgzxyc8bk-python3.12-pyyaml-6.0.3",
+              "default": true
+            },
+            {
+              "name": "dist",
+              "path": "/nix/store/pimq95n353138fb20wyr92irr12xbpjz-python3.12-pyyaml-6.0.3-dist"
+            }
+          ],
+          "store_path": "/nix/store/a3lpl2nfd1kqgisi3pkbjgwvgzxyc8bk-python3.12-pyyaml-6.0.3"
+        },
+        "x86_64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/4b4d8zdyhggdjy0jzw4kmscq8ksikxxp-python3.12-pyyaml-6.0.3",
+              "default": true
+            },
+            {
+              "name": "dist",
+              "path": "/nix/store/hysmwmsn1bg94qr5mgyjzmmafnfr9qyp-python3.12-pyyaml-6.0.3-dist"
+            }
+          ],
+          "store_path": "/nix/store/4b4d8zdyhggdjy0jzw4kmscq8ksikxxp-python3.12-pyyaml-6.0.3"
+        }
+      }
+    }
+  }
+}
