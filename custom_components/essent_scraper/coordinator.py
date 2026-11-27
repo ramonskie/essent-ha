@@ -1,7 +1,8 @@
-"""Coordinator: fetch tariffs and write the mapped input_number helpers."""
+"""Coordinator: fetch tariffs, refresh the session and write helpers."""
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from pathlib import Path
 from typing import Any
@@ -9,13 +10,14 @@ from typing import Any
 import aiohttp
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import (
     DataUpdateCoordinator,
     UpdateFailed,
 )
 from homeassistant.util import dt as dt_util
 
-from . import api, apply, const, extract
+from . import api, apply, const, extract, store
 from .mapping import load_constants, load_derived, load_mapping
 
 _LOGGER = logging.getLogger(__name__)
@@ -99,6 +101,8 @@ class EssentCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         hass: HomeAssistant,
         entry: ConfigEntry,
         session: aiohttp.ClientSession,
+        seed: str,
+        account: str,
     ) -> None:
         super().__init__(
             hass,
@@ -109,12 +113,69 @@ class EssentCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         self.entry = entry
         self.session = session
+        self.seed = seed
+        self.account = account
+        self._session_lock = asyncio.Lock()
+
+    async def _async_save_session(self) -> None:
+        try:
+            await store.async_save(
+                self.hass, self.account, self.seed, api.export_cookies(self.session)
+            )
+        except Exception:  # noqa: BLE001 - never fail a scrape for this
+            _LOGGER.warning("Could not store the refreshed Essent session", exc_info=True)
+
+    async def async_keep_alive(self) -> None:
+        """Mint fresh tokens so the session never idles out.
+
+        ``/auth/refresh/`` is the cheap route, but Essent stops accepting it a
+        while after the last login, so the fallback replays the login redirect
+        with the stored Auth0 cookie. Either way the cookie jar is rotated and
+        stored again, which keeps both the access token and the Auth0 session
+        alive between monthly or quarterly tariff runs.
+        """
+        if (
+            str(self.entry.data.get(const.CONF_INTERVAL, const.DEFAULT_INTERVAL))
+            == "off"
+        ):
+            return
+
+        async with self._session_lock:
+            last: Exception | None = None
+            for step in (api.refresh_tokens, api.silent_login):
+                try:
+                    await step(self.session)
+                except (api.SessionExpired, api.EssentApiError) as err:
+                    _LOGGER.debug("Essent %s failed: %s", step.__name__, err)
+                    last = err
+                except Exception:  # noqa: BLE001 - keep the schedule alive
+                    _LOGGER.exception("Unexpected error during the Essent keep-alive")
+                    return
+                else:
+                    await self._async_save_session()
+                    return
+
+            if isinstance(last, api.EssentApiError) and last.status == 0:
+                _LOGGER.warning("Essent keep-alive could not reach the site: %s", last)
+                return
+            _LOGGER.warning("Essent session expired: %s", last)
+            self.entry.async_start_reauth(self.hass)
 
     async def _async_update_data(self) -> dict[str, Any]:
-        try:
-            responses = await api.fetch_tariffs(self.session)
-        except api.EssentApiError as err:
-            raise UpdateFailed(str(err)) from err
+        async with self._session_lock:
+            try:
+                await api.ensure_session(self.session)
+                responses = await api.fetch_tariffs(self.session)
+            except api.SessionExpired as err:
+                raise ConfigEntryAuthFailed(str(err)) from err
+            except api.EssentApiError as err:
+                if err.status in (401, 403):
+                    raise ConfigEntryAuthFailed(
+                        f"{err}; paste a fresh cookie from auth.essent.nl"
+                    ) from err
+                raise UpdateFailed(str(err)) from err
+            finally:
+                await self._async_save_session()
 
         extracted = extract.extract([], responses, assume_btw="excl")
         values = extracted["values"]

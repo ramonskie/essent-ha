@@ -1,4 +1,4 @@
-"""Config and options flow for the Essent integration."""
+"""Config, options and reauth flow for the Essent integration."""
 
 from __future__ import annotations
 
@@ -9,13 +9,18 @@ import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.helpers import selector
 
-from . import api, const
+from . import api, const, store
+from .cookies import cookie_seed, has_renewable_cookie, parse_cookies
 
 _LOGGER = logging.getLogger(__name__)
 
 COOKIE_SELECTOR = selector.TextSelector(
     selector.TextSelectorConfig(multiline=True)
 )
+
+
+class MissingSessionCookie(RuntimeError):
+    """The paste has neither the Auth0 session cookie nor a refresh token."""
 
 
 def _schema(defaults: dict[str, Any], *, options: bool) -> vol.Schema:
@@ -44,21 +49,38 @@ def _schema(defaults: dict[str, Any], *, options: bool) -> vol.Schema:
     )
 
 
-async def _validate(cookie: str) -> str:
-    """Return the account id, raising EssentApiError when the cookie fails."""
-    session = api.create_session(cookie)
+async def _validate(cookie: str) -> tuple[str, str, list[dict[str, str]]]:
+    """Log in (silently) and return account, cookies for the entry, live jar."""
+    cookies = parse_cookies(cookie)
+    if not has_renewable_cookie(cookies):
+        raise MissingSessionCookie
+
+    session = api.create_session(cookies)
     try:
-        account = await api.fetch_account_id(session)
-        await api.fetch_tariffs(session)
-        return account
+        account = await api.ensure_session(session)
+        return account, api.auth_header(session) or cookie, api.export_cookies(session)
     finally:
         await session.close()
 
 
-def _error_key(err: api.EssentApiError) -> str:
-    if err.status in (401, 403):
+async def _remember(
+    hass: Any, account: str, header: str, cookies: list[dict[str, str]]
+) -> None:
+    """Save the freshly minted tokens so setup does not log in a second time."""
+    try:
+        await store.async_save(hass, account, cookie_seed(header), cookies)
+    except Exception:  # noqa: BLE001 - setup can still mint tokens again
+        _LOGGER.warning("Could not store the validated Essent session", exc_info=True)
+
+
+def _error_key(err: Exception) -> str:
+    if isinstance(err, MissingSessionCookie):
+        return "session_cookie_required"
+    if isinstance(err, api.SessionExpired):
         return "invalid_auth"
-    return "cannot_connect"
+    if isinstance(err, api.EssentApiError):
+        return "invalid_auth" if err.status in (401, 403) else "cannot_connect"
+    return "unknown"
 
 
 class EssentConfigFlow(config_entries.ConfigFlow, domain=const.DOMAIN):
@@ -73,23 +95,39 @@ class EssentConfigFlow(config_entries.ConfigFlow, domain=const.DOMAIN):
         if user_input is not None:
             cookie = str(user_input.get(const.CONF_COOKIE, "")).strip()
             if not cookie:
-                errors["base"] = "invalid_auth"
+                errors["base"] = "session_cookie_required"
             else:
                 try:
-                    account = await _validate(cookie)
-                except api.EssentApiError as err:
+                    account, header, exported = await _validate(cookie)
+                except (MissingSessionCookie, api.SessionExpired, api.EssentApiError) as err:
                     _LOGGER.debug("Cookie validation failed: %s", err)
                     errors["base"] = _error_key(err)
                 except Exception:  # noqa: BLE001
                     _LOGGER.exception("Unexpected error while validating the cookie")
                     errors["base"] = "unknown"
                 else:
+                    await _remember(self.hass, account, header, exported)
                     await self.async_set_unique_id(account)
-                    self._abort_if_unique_id_configured()
+                    existing = next(
+                        (
+                            entry
+                            for entry in self._async_current_entries()
+                            if entry.unique_id == account
+                        ),
+                        None,
+                    )
+                    if existing is not None:
+                        # The login above rotated the cookies; keep the entry
+                        # in sync so the abort does not leave it with a dead one.
+                        self.hass.config_entries.async_update_entry(
+                            existing,
+                            data={**existing.data, const.CONF_COOKIE: header},
+                        )
+                        return self.async_abort(reason="already_configured")
                     return self.async_create_entry(
                         title=const.NAME,
                         data={
-                            const.CONF_COOKIE: cookie,
+                            const.CONF_COOKIE: header,
                             const.CONF_INTERVAL: user_input.get(
                                 const.CONF_INTERVAL, const.DEFAULT_INTERVAL
                             ),
@@ -106,6 +144,45 @@ class EssentConfigFlow(config_entries.ConfigFlow, domain=const.DOMAIN):
         return self.async_show_form(
             step_id="user",
             data_schema=_schema(user_input or {}, options=False),
+            errors=errors,
+        )
+
+    async def async_step_reauth(
+        self, entry_data: dict[str, Any]
+    ) -> config_entries.ConfigFlowResult:
+        """The stored Auth0 session expired; ask for a fresh cookie."""
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        entry = self._get_reauth_entry()
+        errors: dict[str, str] = {}
+
+        if user_input is not None:
+            cookie = str(user_input.get(const.CONF_COOKIE, "")).strip()
+            try:
+                account, header, exported = await _validate(cookie)
+            except (MissingSessionCookie, api.SessionExpired, api.EssentApiError) as err:
+                _LOGGER.debug("Cookie validation failed: %s", err)
+                errors["base"] = _error_key(err)
+            except Exception:  # noqa: BLE001
+                _LOGGER.exception("Unexpected error while validating the cookie")
+                errors["base"] = "unknown"
+            else:
+                if entry.unique_id and entry.unique_id != account:
+                    errors["base"] = "wrong_account"
+                else:
+                    await _remember(self.hass, account, header, exported)
+                    return self.async_update_reload_and_abort(
+                        entry, data_updates={const.CONF_COOKIE: header}
+                    )
+
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=vol.Schema(
+                {vol.Required(const.CONF_COOKIE, default=""): COOKIE_SELECTOR}
+            ),
             errors=errors,
         )
 
@@ -126,37 +203,23 @@ class EssentOptionsFlow(config_entries.OptionsFlow):
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            cookie = (
-                str(user_input.get(const.CONF_COOKIE, "")).strip()
-                or str(entry.data.get(const.CONF_COOKIE, ""))
-            )
+            cookie = str(user_input.get(const.CONF_COOKIE, "")).strip()
+            if not cookie:
+                return self._save(user_input, str(entry.data.get(const.CONF_COOKIE, "")))
             try:
-                await _validate(cookie)
-            except api.EssentApiError as err:
+                account, header, exported = await _validate(cookie)
+            except (MissingSessionCookie, api.SessionExpired, api.EssentApiError) as err:
                 _LOGGER.debug("Cookie validation failed: %s", err)
                 errors["base"] = _error_key(err)
             except Exception:  # noqa: BLE001
                 _LOGGER.exception("Unexpected error while validating the cookie")
                 errors["base"] = "unknown"
             else:
-                new_data = {
-                    **entry.data,
-                    const.CONF_COOKIE: cookie,
-                    const.CONF_INTERVAL: user_input.get(
-                        const.CONF_INTERVAL,
-                        entry.data.get(const.CONF_INTERVAL, const.DEFAULT_INTERVAL),
-                    ),
-                    const.CONF_RUN_AT: user_input.get(
-                        const.CONF_RUN_AT,
-                        entry.data.get(const.CONF_RUN_AT, const.DEFAULT_RUN_AT),
-                    ),
-                    const.CONF_MAPPING: user_input.get(const.CONF_MAPPING, ""),
-                    const.CONF_WRITE: user_input.get(
-                        const.CONF_WRITE, const.DEFAULT_WRITE
-                    ),
-                }
-                self.hass.config_entries.async_update_entry(entry, data=new_data)
-                return self.async_create_entry(title="", data={})
+                if entry.unique_id and entry.unique_id != account:
+                    errors["base"] = "wrong_account"
+                else:
+                    await _remember(self.hass, account, header, exported)
+                    return self._save(user_input, header)
 
         return self.async_show_form(
             step_id="init",
@@ -165,3 +228,28 @@ class EssentOptionsFlow(config_entries.OptionsFlow):
             ),
             errors=errors,
         )
+
+    def _save(
+        self, user_input: dict[str, Any], cookie: str
+    ) -> config_entries.ConfigFlowResult:
+        entry = self.config_entry
+        self.hass.config_entries.async_update_entry(
+            entry,
+            data={
+                **entry.data,
+                const.CONF_COOKIE: cookie,
+                const.CONF_INTERVAL: user_input.get(
+                    const.CONF_INTERVAL,
+                    entry.data.get(const.CONF_INTERVAL, const.DEFAULT_INTERVAL),
+                ),
+                const.CONF_RUN_AT: user_input.get(
+                    const.CONF_RUN_AT,
+                    entry.data.get(const.CONF_RUN_AT, const.DEFAULT_RUN_AT),
+                ),
+                const.CONF_MAPPING: user_input.get(const.CONF_MAPPING, ""),
+                const.CONF_WRITE: user_input.get(
+                    const.CONF_WRITE, const.DEFAULT_WRITE
+                ),
+            },
+        )
+        return self.async_create_entry(title="", data={})

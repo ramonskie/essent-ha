@@ -108,18 +108,81 @@ def main() -> int:
         0.3388,
     )
 
-    check("cookie header", cookies.parse_cookies("a=1; b=2"), [("a", "1"), ("b", "2")])
+    def pairs(raw):
+        return [(c.name, c.value) for c in cookies.parse_cookies(raw)]
+
+    check("cookie header", pairs("a=1; b=2"), [("a", "1"), ("b", "2")])
     check(
         "cookie json map",
-        cookies.parse_cookies('{"a": "1", "b": "2"}'),
+        pairs('{"a": "1", "b": "2"}'),
         [("a", "1"), ("b", "2")],
     )
     check(
         "cookie storage state",
-        cookies.parse_cookies('[{"name": "a", "value": "1"}]'),
+        pairs('[{"name": "a", "value": "1"}]'),
         [("a", "1")],
     )
-    check("cookie empty", cookies.parse_cookies("  "), [])
+    check("cookie empty", pairs("  "), [])
+
+    stored = cookies.parse_cookies(
+        '[{"name": "auth0", "value": "s", "domain": "auth.essent.nl"},'
+        ' {"name": "access_token-0", "value": "t", "domain": ".mijn.essent.nl"},'
+        ' {"name": "rl_user_id", "value": "x", "domain": ".essent.nl"}]'
+    )
+    check(
+        "storage state domains",
+        [(c.name, c.domain) for c in stored],
+        [("auth0", "auth.essent.nl"), ("access_token-0", "mijn.essent.nl")],
+    )
+    check(
+        "auth cookie routed by name",
+        cookies.hosts_for(cookies.Cookie("auth0", "s")),
+        ("auth.essent.nl",),
+    )
+    check(
+        "token cookie routed by name",
+        cookies.hosts_for(cookies.Cookie("access_token-0", "t")),
+        ("mijn.essent.nl",),
+    )
+    check(
+        "auth session detected",
+        cookies.has_session_cookie(cookies.parse_cookies("auth0=x; did=y")),
+        True,
+    )
+    check(
+        "token-only paste rejected",
+        cookies.has_renewable_cookie(cookies.parse_cookies("access_token-0=x")),
+        False,
+    )
+    check(
+        "refresh token is renewable",
+        cookies.has_renewable_cookie(
+            cookies.parse_cookies("refresh_token-0=x; refresh_token-length=1")
+        ),
+        True,
+    )
+    check(
+        "refresh token length marker alone is not enough",
+        cookies.has_renewable_cookie(
+            cookies.parse_cookies("refresh_token-length=1")
+        ),
+        False,
+    )
+    check(
+        "auth paste is renewable",
+        cookies.has_renewable_cookie(cookies.parse_cookies("auth0=x")),
+        True,
+    )
+    check(
+        "cookie seed is stable",
+        cookies.cookie_seed("a=1") == cookies.cookie_seed(" a=1 "),
+        True,
+    )
+    check(
+        "cookie seed changes",
+        cookies.cookie_seed("a=1") != cookies.cookie_seed("a=2"),
+        True,
+    )
 
     friday = datetime(2026, 11, 27, 12, 0)
     check(

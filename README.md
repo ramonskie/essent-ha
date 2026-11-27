@@ -13,12 +13,27 @@ the app repository instead:
 
 Mijn Essent logs in through Auth0 with a Cloudflare Turnstile challenge. That
 needs a real browser, and Home Assistant has no browser. The integration
-therefore uses the session cookie of a browser you already logged in with.
-No password is stored.
+therefore uses the **Auth0 session cookie** of a browser you already logged in
+with. No password is stored.
 
-The cookie lasts weeks. When it expires, the integration reports a failed
-update; paste a fresh cookie in the options. That is the trade-off for not
-running a separate app.
+That cookie is used **once**: the integration repeats the site's own login
+redirect (`/auth/login/` → Auth0 → `/auth/login/success`) without showing a
+form, Auth0 recognises the session, and Mijn Essent hands back token cookies.
+
+From then on the integration mints new tokens on a six-hour schedule: first
+with the site's own `GET /auth/refresh/`, and when Essent refuses that, by
+replaying the login redirect again. Each replay rotates the Auth0 cookie, and
+the rotated cookies are stored, so the session keeps renewing itself and a
+monthly or quarterly tariff run never wakes up to a dead session.
+
+If Essent's absolute session limit is reached (or you log out everywhere),
+Home Assistant shows a **Reauthenticate** notification; paste a fresh `auth0`
+value and everything continues.
+
+> The value you paste is consumed on first use: the browser's
+> `auth.essent.nl` session is invalidated and replaced by the integration's
+> own chain. Your `mijn.essent.nl` login keeps working until its tokens
+> expire; after that, log in on the site again. You only have to do this once.
 
 ## Install
 
@@ -30,15 +45,45 @@ running a separate app.
 
 ## Getting the cookie
 
+You need the `auth0` session cookie from the **Auth0** domain, not the
+short-lived token cookies from `mijn.essent.nl`.
+
+### Option 1: the helper script (recommended)
+
+```bash
+python3 -m pip install playwright
+python3 -m playwright install chromium
+python3 tools/get_cookie.py
+```
+
+A Chromium window opens. Log in yourself — the script never sees or stores
+your password. When you are in, it prints one line (and writes
+`essent-cookie.txt` and `essent-cookies.json`). Paste that line into the
+integration. The browser profile is kept in `~/.cache/essent-ha-cookie`, so a
+later run usually skips the password step.
+
+### Option 2: DevTools
+
 1. Log in at <https://mijn.essent.nl> in a desktop browser.
-2. Open DevTools (`F12`) → **Network**.
-3. Reload the page and select a request to `mijn.essent.nl`.
-4. Under **Request Headers**, copy the whole value of `Cookie`.
-5. Paste it into the integration. A `tokens.json` or `storage_state.json`
-   blob from the app also works.
+2. Open DevTools (`F12`) → **Network** and tick **Preserve log**. Without it
+   the redirect clears the request list.
+3. Open <https://mijn.essent.nl/auth/login/?redirect=/> in the same tab. It
+   logs you straight back in.
+4. Find the request to `auth.essent.nl` whose response `location` is
+   `https://mijn.essent.nl/auth/login/success?code=...` (usually
+   `authorize` or `authorize/resume`).
+5. In **Response Headers**, copy the `auth0=...` value from `set-cookie`.
+6. Paste it into the integration.
+
+A full `Cookie:` header works too, as long as it contains `auth0`. So does a
+`Cookie:` header from a `mijn.essent.nl` request that still contains
+`refresh_token-0` — in that case the integration skips the redirect and calls
+`/auth/refresh/` directly. The JSON files the helper writes are accepted as
+well, and so are the app's `tokens.json` / `storage_state.json`.
 
 The cookie is stored in `.storage/core.config_entries` in your configuration
-folder, like other integration credentials. Treat it as a password.
+folder, like other integration credentials. Treat it as a password. The
+rotated cookies from each refresh are kept in `.storage/essent_scraper.session`.
 
 ## What you get
 
@@ -70,6 +115,8 @@ Check the range of each helper: the standing charge for 2026 is above 100, so
 - **New Cookie header** — leave empty to keep the stored one.
 - **Schedule** — `daily`, `weekly` (Monday), `monthly` (1st),
   `quarterly` (Jan/Apr/Jul/Oct 1st), `yearly` (1 January) or `off`.
+  `off` also stops the six-hourly session refresh, so the next manual run may
+  need a fresh cookie.
 - **Run at** — local time of day, default `06:00`.
 - **Mapping file** — optional. Empty means `/config/essent/mapping.yaml`, or
   the built-in formulas when that file does not exist.
@@ -91,12 +138,17 @@ That file must be placed on the HA host; the integration reads
   values stay in place.
 - The integration does not apply the 7,5% "Korting Zaakvoordeel", matching the
   app.
+- The session is renewed with `GET /auth/refresh/` every six hours, so Home
+  Assistant never sees the password form or the captcha. The login redirect is
+  only replayed when that refresh is refused and a fresh `auth0` cookie is
+  still available.
 
 ## Development
 
 ```bash
-python3 tests/test_offline.py
+python3 tests/test_offline.py      # parser, formulas, mapping, cookies, schedule
+python3 tests/test_session_flow.py # silent login, token rotation, tariff API
 ```
 
-The tests cover the parser, formulas, built-in mapping, cookie parsing and the
-schedule without importing Home Assistant.
+The first test needs no dependencies. The second needs `aiohttp`, which Home
+Assistant already provides. Neither imports Home Assistant.

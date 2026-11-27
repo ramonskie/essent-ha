@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Connect to Mijn Essent",
-        "description": "Log in at https://mijn.essent.nl in a desktop browser, open DevTools → Network, pick a request to mijn.essent.nl and copy the value of the `Cookie` request header. Paste it below. The cookie is stored in your Home Assistant configuration and expires after a few weeks.",
+        "description": "Open https://mijn.essent.nl in a desktop browser and log in. In DevTools → Network, tick **Preserve log**, then open https://mijn.essent.nl/auth/login/?redirect=/ in the same tab. Find the `auth.essent.nl` request whose response `location` is `https://mijn.essent.nl/auth/login/success?code=...` and copy the `auth0=...` value from its `set-cookie` response header (a full `Cookie` header that contains `auth0` works too). That cookie is used once to mint a session; after that the integration renews itself without your password. The `Cookie` header of a mijn.essent.nl request that still contains `refresh_token-0` is also accepted.",
         "data": {
           "cookie": "Cookie header",
           "interval": "Schedule",
@@ -12,21 +12,34 @@
           "write_helpers": "Write to input_number helpers"
         },
         "data_description": {
-          "cookie": "The full `Cookie:` header value, one line. A tokens.json or storage_state.json blob is also accepted.",
+          "cookie": "Paste `auth0=...` (plus `auth0_compat`/`did` if you have them) from the `auth.essent.nl` login redirect, or a `Cookie` header containing `refresh_token-0`. One line. The Auth0 value is single-use: fetching a new one logs the browser out of auth.essent.nl, so paste the latest capture.",
           "interval": "daily, weekly (Monday), monthly (1st), quarterly (Jan/Apr/Jul/Oct 1st), yearly (1 January) or off.",
           "run_at": "Local time of day for the schedule.",
           "mapping_file": "Leave empty to use /config/essent/mapping.yaml, or the built-in formulas when that file does not exist.",
           "write_helpers": "Turn off to only collect the values in the sensor, without touching input_number helpers."
         }
+      },
+      "reauth_confirm": {
+        "title": "Renew the Essent session",
+        "description": "The saved Essent session expired. Log in at https://mijn.essent.nl, tick **Preserve log** in DevTools → Network, open https://mijn.essent.nl/auth/login/?redirect=/ and copy the `auth0=...` value from the `set-cookie` header of the `auth.essent.nl` response that redirects to `auth/login/success?code=...`.",
+        "data": {
+          "cookie": "New Cookie header"
+        },
+        "data_description": {
+          "cookie": "Paste `auth0=...` (plus `auth0_compat`/`did` if you have them) from the `auth.essent.nl` login redirect, or a `Cookie` header containing `refresh_token-0`. One line. The Auth0 value is single-use: fetching a new one logs the browser out of auth.essent.nl, so paste the latest capture."
+        }
       }
     },
     "error": {
-      "invalid_auth": "Mijn Essent rejected the cookie. Copy a fresh Cookie header from a logged-in browser.",
+      "session_cookie_required": "This paste has no cookie the integration can renew. Use the `auth0` value from the `auth.essent.nl` login redirect, or a `Cookie` header that contains `refresh_token-0`.",
+      "invalid_auth": "Mijn Essent did not accept the session. Log in again in the browser and copy a fresh cookie.",
       "cannot_connect": "Could not reach Mijn Essent. Check the log for the failing request.",
-      "unknown": "Unexpected error while validating the cookie. Check the log."
+      "unknown": "Unexpected error while validating the cookie. Check the log.",
+      "wrong_account": "This cookie belongs to a different Essent account than the one configured."
     },
     "abort": {
-      "already_configured": "This Essent account is already configured."
+      "already_configured": "This Essent account is already configured.",
+      "reauth_successful": "The Essent session was renewed."
     }
   },
   "options": {
@@ -42,7 +55,7 @@
           "write_helpers": "Write to input_number helpers"
         },
         "data_description": {
-          "cookie": "Only needed when the stored cookie expired.",
+          "cookie": "Paste `auth0=...` (plus `auth0_compat`/`did` if you have them) from the `auth.essent.nl` login redirect, or a `Cookie` header containing `refresh_token-0`. One line. The Auth0 value is single-use: fetching a new one logs the browser out of auth.essent.nl, so paste the latest capture.",
           "interval": "daily, weekly (Monday), monthly (1st), quarterly (Jan/Apr/Jul/Oct 1st), yearly (1 January) or off.",
           "run_at": "Local time of day for the schedule.",
           "mapping_file": "Leave empty to use /config/essent/mapping.yaml, or the built-in formulas when that file does not exist.",
@@ -51,9 +64,11 @@
       }
     },
     "error": {
-      "invalid_auth": "Mijn Essent rejected the cookie. Copy a fresh Cookie header from a logged-in browser.",
+      "session_cookie_required": "This paste has no cookie the integration can renew. Use the `auth0` value from the `auth.essent.nl` login redirect, or a `Cookie` header that contains `refresh_token-0`.",
+      "invalid_auth": "Mijn Essent did not accept the session. Log in again in the browser and copy a fresh cookie.",
       "cannot_connect": "Could not reach Mijn Essent. Check the log for the failing request.",
-      "unknown": "Unexpected error while validating the cookie. Check the log."
+      "unknown": "Unexpected error while validating the cookie. Check the log.",
+      "wrong_account": "This cookie belongs to a different Essent account than the one configured."
     }
   }
 }
