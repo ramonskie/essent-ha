@@ -23,7 +23,8 @@ from __future__ import annotations
 import json
 import logging
 import time
-from datetime import date, timedelta
+from datetime import UTC, date, timedelta
+from email.utils import parsedate_to_datetime
 from typing import Any, Iterable
 from urllib.parse import quote
 
@@ -165,6 +166,28 @@ async def fetch_account_id(session: aiohttp.ClientSession) -> str:
     return str(account)
 
 
+def _expiry_epoch(raw: Any) -> float | None:
+    """Turn a jar expiry into epoch seconds; None when it says nothing."""
+    if raw in (None, ""):
+        return None
+    if isinstance(raw, (int, float)):
+        return float(raw)
+    text = str(raw).strip()
+    try:
+        return float(text)
+    except ValueError:
+        pass
+    try:
+        parsed = parsedate_to_datetime(text)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if parsed is None:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=UTC)
+    return parsed.timestamp()
+
+
 def token_is_usable(session: aiohttp.ClientSession) -> bool:
     """True when the jar holds an access token that is not about to expire.
 
@@ -179,8 +202,8 @@ def token_is_usable(session: aiohttp.ClientSession) -> bool:
             continue
         if str(morsel["domain"] or "").lstrip(".").lower() != API_HOST:
             continue
-        expires = morsel["expires"]
-        if not expires:
+        expires = _expiry_epoch(morsel["expires"])
+        if expires is None:
             return True
         return expires - now > TOKEN_SKEW
     return False

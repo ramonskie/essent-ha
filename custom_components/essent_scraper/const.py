@@ -26,7 +26,7 @@ __all__ = [
 
 DOMAIN = "essent_scraper"
 NAME = "Essent Tarieven"
-VERSION = "0.2.1"
+VERSION = "0.2.2"
 
 BASE_URL = "https://mijn.essent.nl"
 REQUEST_TIMEOUT = 30

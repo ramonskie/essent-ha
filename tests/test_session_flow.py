@@ -11,7 +11,11 @@ import asyncio
 import importlib.util
 import json
 import sys
+import time
 import types
+from datetime import UTC, datetime, timedelta
+from email.utils import format_datetime
+from http.cookies import SimpleCookie
 from pathlib import Path
 
 from aiohttp import web
@@ -69,7 +73,11 @@ async def refresh(request: web.Request) -> web.Response:
     if not request.cookies.get("refresh_token-0"):
         return web.Response(status=403)
     response = web.json_response({"exp": 1234567890})
-    response.set_cookie("access_token-0", TOKEN)
+    # The real BFF sends an Expires attribute, so the jar keeps an HTTP date
+    # string rather than a number.
+    response.set_cookie(
+        "access_token-0", TOKEN, expires="Fri, 27 Nov 2099 00:00:00 GMT"
+    )
     response.set_cookie("refresh_token-0", "rotated-refresh")
     return response
 
@@ -89,7 +97,9 @@ async def success(request: web.Request) -> web.Response:
     if request.query.get("state") != request.cookies.get("redirect_nonce"):
         return web.Response(status=400, text="bad state")
     response = web.Response(status=302, headers={"Location": "/"})
-    response.set_cookie("access_token-0", TOKEN)
+    response.set_cookie(
+        "access_token-0", TOKEN, expires="Fri, 27 Nov 2099 00:00:00 GMT"
+    )
     return response
 
 
@@ -125,6 +135,21 @@ async def step(request: web.Request) -> web.Response:
 
 async def tariffs(request: web.Request) -> web.Response:
     return web.json_response(FIXTURE)
+
+
+def jar_with_expiry(value: str, expires: str | None):
+    """A session whose access token carries the given expiry attribute."""
+    session = api.create_session("")
+    cookie = SimpleCookie()
+    cookie["access_token-0"] = value
+    cookie["access_token-0"]["domain"] = api.API_HOST
+    cookie["access_token-0"]["path"] = "/"
+    if expires is not None:
+        cookie["access_token-0"]["expires"] = expires
+    session.cookie_jar.update_cookies(
+        cookie, response_url=URL(f"http://{api.API_HOST}/")
+    )
+    return session
 
 
 async def main() -> int:
@@ -233,6 +258,32 @@ async def main() -> int:
             api.token_is_usable(api.create_session("auth0=session-cookie")),
             False,
         )
+
+        # Essent sends Expires on the token cookies, so the jar holds an HTTP
+        # date string; comparing it to a float used to crash the update.
+        future = jar_with_expiry("t", "Fri, 27 Nov 2099 00:00:00 GMT")
+        check("HTTP-date expiry is usable", api.token_is_usable(future), True)
+        await future.close()
+
+        expired = jar_with_expiry("t", "Fri, 27 Nov 2020 00:00:00 GMT")
+        check("expired HTTP-date is not usable", api.token_is_usable(expired), False)
+        await expired.close()
+
+        soon_at = datetime.now(UTC) + timedelta(seconds=60)
+        soon = jar_with_expiry("t", format_datetime(soon_at, usegmt=True))
+        check("token inside the skew renews", api.token_is_usable(soon), False)
+        await soon.close()
+
+        later_at = datetime.now(UTC) + timedelta(hours=1)
+        later = jar_with_expiry("t", format_datetime(later_at, usegmt=True))
+        check("token beyond the skew is usable", api.token_is_usable(later), True)
+        await later.close()
+
+        unknown = jar_with_expiry("t", "not-a-date")
+        check(
+            "unparseable expiry is left to the API", api.token_is_usable(unknown), True
+        )
+        await unknown.close()
 
         # /auth/userinfo keeps answering after the access token is spent, so it
         # must not be trusted on its own: the contracts API 401s and the user
