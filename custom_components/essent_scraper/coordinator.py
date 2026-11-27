@@ -165,7 +165,19 @@ class EssentCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         async with self._session_lock:
             try:
                 await api.ensure_session(self.session)
-                responses = await api.fetch_tariffs(self.session)
+                try:
+                    responses = await api.fetch_tariffs(self.session)
+                except api.EssentApiError as err:
+                    if err.status not in (401, 403):
+                        raise
+                    # The userinfo fast-path can accept a jar whose token the
+                    # contracts API rejects; renew once and retry.
+                    _LOGGER.debug(
+                        "Tariff API refused the session (%s); renewing and retrying",
+                        err,
+                    )
+                    await api.renew(self.session)
+                    responses = await api.fetch_tariffs(self.session)
             except api.SessionExpired as err:
                 raise ConfigEntryAuthFailed(str(err)) from err
             except api.EssentApiError as err:

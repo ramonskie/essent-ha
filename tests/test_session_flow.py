@@ -46,6 +46,7 @@ const = sys.modules["essent_pkg.const"]
 TOKEN = "fresh-access-token"
 failures = 0
 login_hits = {"count": 0}
+LENIENT = {"on": False}
 
 
 def check(name: str, got, want) -> None:
@@ -97,12 +98,14 @@ async def home(request: web.Request) -> web.Response:
 
 
 async def userinfo(request: web.Request) -> web.Response:
-    if request.cookies.get("access_token-0") == TOKEN:
+    if LENIENT["on"] or request.cookies.get("access_token-0") == TOKEN:
         return web.json_response({"userinfo": {"accountId": "acc1"}})
     return web.json_response({"authenticated": False}, status=403)
 
 
 async def addresses(request: web.Request) -> web.Response:
+    if request.cookies.get("access_token-0") != TOKEN:
+        return web.json_response({"message": "Unauthorized"}, status=401)
     return web.json_response(
         [{"supply_address_id": "a1", "contract_status": "active"}]
     )
@@ -224,6 +227,38 @@ async def main() -> int:
         else:
             check("dead session raises SessionExpired", False, True)
         await dead_refresh.close()
+
+        check(
+            "jar without a token is not usable",
+            api.token_is_usable(api.create_session("auth0=session-cookie")),
+            False,
+        )
+
+        # /auth/userinfo keeps answering after the access token is spent, so it
+        # must not be trusted on its own: the contracts API 401s and the user
+        # is left with a session that dies mid-run.
+        LENIENT["on"] = True
+        try:
+            hits_before = login_hits["count"]
+            stale = api.create_session("auth0=session-cookie")
+            check(
+                "lenient userinfo returns the account",
+                await api.ensure_session(stale),
+                "acc1",
+            )
+            check(
+                "stale jar still triggers a login",
+                login_hits["count"],
+                hits_before + 1,
+            )
+            check(
+                "minted token satisfies the contracts API",
+                len(await api.fetch_tariffs(stale)),
+                1,
+            )
+            await stale.close()
+        finally:
+            LENIENT["on"] = False
     finally:
         await runner.cleanup()
 

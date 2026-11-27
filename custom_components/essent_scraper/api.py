@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from datetime import date, timedelta
 from typing import Any, Iterable
 from urllib.parse import quote
@@ -44,6 +45,7 @@ _LOGGER = logging.getLogger(__name__)
 WINDOW_DAYS = 92
 LOGIN_PATH = "/auth/login/?redirect=%2F"
 REFRESH_PATH = "/auth/refresh/"
+TOKEN_SKEW = 5 * 60
 USER_AGENT = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
@@ -163,6 +165,27 @@ async def fetch_account_id(session: aiohttp.ClientSession) -> str:
     return str(account)
 
 
+def token_is_usable(session: aiohttp.ClientSession) -> bool:
+    """True when the jar holds an access token that is not about to expire.
+
+    ``/auth/userinfo`` still answers for a while after the access token is
+    gone, so asking it first would report a session that the contracts API
+    rejects. Cookies imported from storage carry no expiry, so in that case
+    the API is left to decide.
+    """
+    now = time.time()
+    for morsel in session.cookie_jar:
+        if morsel.key != "access_token-0":
+            continue
+        if str(morsel["domain"] or "").lstrip(".").lower() != API_HOST:
+            continue
+        expires = morsel["expires"]
+        if not expires:
+            return True
+        return expires - now > TOKEN_SKEW
+    return False
+
+
 async def refresh_tokens(session: aiohttp.ClientSession) -> int | None:
     """Trade the refresh-token cookies for fresh access and id tokens.
 
@@ -250,6 +273,20 @@ async def silent_login(session: aiohttp.ClientSession) -> None:
     _LOGGER.debug("Silent login finished at %s", final_url)
 
 
+async def renew(session: aiohttp.ClientSession) -> None:
+    """Mint new tokens, cheapest first.
+
+    ``/auth/refresh/`` is one request, but Essent only honours it for a while
+    after a real login, so the login redirect is the fallback.
+    """
+    try:
+        await refresh_tokens(session)
+        return
+    except (SessionExpired, EssentApiError) as err:
+        _LOGGER.debug("Token refresh failed, falling back to a silent login: %s", err)
+    await silent_login(session)
+
+
 async def ensure_session(session: aiohttp.ClientSession) -> str:
     """Return the account id, renewing the tokens when they expired.
 
@@ -260,25 +297,25 @@ async def ensure_session(session: aiohttp.ClientSession) -> str:
     3. replaying the Auth0 redirect mints a whole new session from the
        ``auth0`` cookie in the jar.
     """
-    try:
-        return await fetch_account_id(session)
-    except EssentApiError as err:
-        if err.status not in (401, 403):
-            raise
-
-    renewed = False
-    try:
-        await refresh_tokens(session)
-        renewed = True
-    except (SessionExpired, EssentApiError):
-        _LOGGER.debug("Token refresh failed, falling back to a silent login")
-
-    if renewed:
+    if token_is_usable(session):
         try:
             return await fetch_account_id(session)
         except EssentApiError as err:
             if err.status not in (401, 403):
                 raise
+            _LOGGER.debug("Stored access token was refused (%s), renewing", err)
+
+    try:
+        await refresh_tokens(session)
+    except (SessionExpired, EssentApiError) as err:
+        _LOGGER.debug("Token refresh failed, falling back to a silent login: %s", err)
+    else:
+        try:
+            return await fetch_account_id(session)
+        except EssentApiError as err:
+            if err.status not in (401, 403):
+                raise
+            _LOGGER.debug("Refreshed token was refused (%s), trying a login", err)
 
     await silent_login(session)
     try:
